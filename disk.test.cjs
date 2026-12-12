@@ -58,12 +58,15 @@ test('a scan counts file bytes once and skips links and trash', async t => {
   await fs.writeFile(path.join(base, 'root.txt'), Buffer.alloc(64));
   let last;
   const result = await scanDisk({ volume, system: 'linux', progress: payload => { last = payload; } });
-  assert.equal(result.measured, 88);
-  assert.deepEqual(result.entries.map(entry => [entry.name, entry.bytes]), [['root.txt', 64], ['Docs', 24]]);
+  const sizeOnDisk = stat => process.platform === 'darwin' ? stat.blocks * 512 : stat.size;
+  const nestedBytes = sizeOnDisk(await fs.stat(path.join(base, 'Docs', 'Nested', 'file')));
+  const rootBytes = sizeOnDisk(await fs.stat(path.join(base, 'root.txt')));
+  assert.equal(result.measured, nestedBytes + rootBytes);
+  assert.deepEqual(Object.fromEntries(result.entries.map(entry => [entry.name, entry.bytes])), { Docs: nestedBytes, 'root.txt': rootBytes });
   assert.equal(result.skipped, 2);
   assert.equal(result.visited, last.visited);
   assert.ok(result.usage.total > 0);
-  const docs = result.entries[1];
+  const docs = result.entries.find(entry => entry.name === 'Docs');
   assert.equal(await validateIdentity(docs, volume), path.join(base, 'Docs'));
   await fs.rename(path.join(base, 'Docs'), path.join(base, 'Old-Docs'));
   await fs.mkdir(path.join(base, 'Docs'));
