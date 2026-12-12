@@ -127,3 +127,47 @@ Object.assign(translations.ru, {
   dailyChart: 'Учтённое время по дням', appActivity: (days, last) => `Дней с активностью — ${days}. Последняя запись — ${last}.`,
   underMinute: 'меньше 1 мин', duration: (hours, minutes) => hours === '0' ? `${minutes} мин` : `${hours} ч ${minutes} мин`
 });
+
+Object.assign(translations.en, {
+  scale: 'App scale', scaleHelp: 'Resize text, charts, and controls across the app.',
+  ringLegend: 'The outer ring shows overall usage. The inner ring shows how the measured files are distributed.',
+  cleanCache: 'Clear cache', detailLoading: 'Analyzing this item…',
+  detailSummary: (size, share) => `${size} · ${share}% of the measured location`,
+  detailModified: date => `Last modified · ${date}`, detailChildren: 'Largest items in this folder',
+  detailExtension: extension => `Extension · ${extension}`,
+  detailOpen: 'Analyze this folder as the current location',
+  cloud: 'Cloud drives', cloudLead: 'Connect a WebDAV server or choose a cloud folder mounted on this computer.',
+  cloudFolder: 'Choose a cloud folder', cloudWebdav: 'Connect via WebDAV',
+  cloudConnections: 'Connections', cloudAnalysis: 'Cloud storage analysis',
+  cloudUrl: 'WebDAV URL (HTTPS)', cloudName: 'Display name (optional)', cloudUser: 'Username',
+  cloudPassword: 'App password', cloudAdd: 'Connect', cloudDisconnect: 'Disconnect',
+  cloudHint: 'For Nextcloud, copy the WebDAV address from Files settings. For OneDrive, Google Drive, or iCloud, choose the folder mounted by the provider’s desktop app.',
+  cloudSession: 'This connection is saved for the current session because the system cannot encrypt its credentials.',
+  cloudConnecting: 'Updating connections…', cloudInvalid: 'Check the WebDAV HTTPS URL and use the exact address supplied by the provider.',
+  cloudAuth: 'Access denied. Check the username and app password.',
+  cloudFailed: 'Could not open this cloud location. Check the connection, permissions, and provider settings.',
+  cloudUnmeasured: 'Outside the measured files',
+  cloudScanNote: 'Sizes come from file listings. Capacity is shown when the provider supplies a quota. Use the provider to manage cloud files.'
+});
+
+Object.assign(translations.ru, {
+  scale: 'Масштаб приложения', scaleHelp: 'Меняет размер текста, диаграмм и элементов управления во всём приложении.',
+  ringLegend: 'Внешнее кольцо показывает заполненность, внутреннее — распределение измеренных файлов.',
+  cleanCache: 'Очистить кэш', detailLoading: 'Анализ элемента…',
+  detailSummary: (size, share) => `${size} · ${share}% измеренного объёма текущей папки или диска`,
+  detailModified: date => `Изменено · ${date}`, detailChildren: 'Крупнейшие элементы внутри',
+  detailExtension: extension => `Расширение · ${extension}`,
+  detailOpen: 'Открыть анализ этой папки',
+  cloud: 'Облачные диски', cloudLead: 'Подключите сервер WebDAV или выберите облачную папку, подключённую к компьютеру.',
+  cloudFolder: 'Выбрать облачную папку', cloudWebdav: 'Подключить через WebDAV',
+  cloudConnections: 'Подключения', cloudAnalysis: 'Заполненность облачного диска',
+  cloudUrl: 'Адрес WebDAV (HTTPS)', cloudName: 'Название (необязательно)', cloudUser: 'Имя пользователя',
+  cloudPassword: 'Пароль приложения', cloudAdd: 'Подключить', cloudDisconnect: 'Отключить',
+  cloudHint: 'Для Nextcloud скопируйте адрес WebDAV из настроек файлов. Для OneDrive, Google Диска или iCloud выберите папку, подключённую через их настольное приложение.',
+  cloudSession: 'Подключение действует до закрытия приложения, поскольку система не может зашифровать учётные данные.',
+  cloudConnecting: 'Обновление подключений…', cloudInvalid: 'Проверьте HTTPS-адрес WebDAV. Используйте точный адрес из настроек сервиса.',
+  cloudAuth: 'В доступе отказано. Проверьте имя пользователя и пароль приложения.',
+  cloudFailed: 'Не удалось открыть облачную папку. Проверьте подключение, доступ и настройки сервиса.',
+  cloudUnmeasured: 'За пределами измеренных файлов',
+  cloudScanNote: 'Размеры взяты из списка файлов. Ёмкость видна, если сервис сообщает квоту. Управление облачными файлами доступно в самом сервисе.'
+});

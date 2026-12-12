@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="styles.css">
   <script defer src="strings.js"></script>
   <script defer src="insights.js"></script>
+  <script defer src="cloud-ui.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -18,6 +19,7 @@
         <button class="nav-button" id="show-dashboard" type="button" aria-current="page"><span class="nav-icon chart-icon" aria-hidden="true"></span><span data-text="dashboard"></span></button>
         <button class="nav-button" id="show-optimization" type="button"><span class="nav-icon" aria-hidden="true">◇</span><span data-text="optimization"></span></button>
         <button class="nav-button" id="show-activity" type="button"><span class="nav-icon" aria-hidden="true">◷</span><span data-text="activity"></span></button>
+        <button class="nav-button" id="show-cloud" type="button"><span class="nav-icon" aria-hidden="true">☁</span><span data-text="cloud"></span></button>
         <button class="nav-button" id="show-settings" type="button"><span class="nav-icon settings-icon" aria-hidden="true">⚙</span><span data-text="settings"></span></button>
       </nav>
       <section class="drives" aria-labelledby="drives-heading">
@@ -30,10 +32,32 @@
     </aside>
 
     <main>
+      <section id="cloud" hidden>
+        <header class="page-header">
+          <div><h1 tabindex="-1" data-text="cloud"></h1><p class="muted" data-text="cloudLead"></p></div>
+          <button type="button" class="quiet-button" id="cloud-folder" data-text="cloudFolder"></button>
+        </header>
+        <div class="notice" role="status" id="cloud-status" hidden></div>
+        <div class="panel cloud-connections" id="cloud-connections" hidden>
+          <header class="panel-header"><h2 data-text="cloudConnections"></h2></header>
+          <div id="cloud-list"></div>
+        </div>
+        <details class="panel cloud-connect" id="cloud-connect">
+          <summary class="panel-header" data-text="cloudWebdav"></summary>
+          <form id="cloud-form" class="visual-content cloud-form">
+            <label><span data-text="cloudUrl"></span><input name="url" type="url" placeholder="https://…" required></label>
+            <label><span data-text="cloudName"></span><input name="name" type="text" maxlength="120"></label>
+            <label><span data-text="cloudUser"></span><input name="username" type="text" autocomplete="username"></label>
+            <label><span data-text="cloudPassword"></span><input name="password" type="password" autocomplete="current-password"></label>
+            <p class="muted analytics-copy" data-text="cloudHint"></p>
+            <button type="submit" class="primary-button" id="cloud-submit" data-text="cloudAdd"></button>
+          </form>
+        </details>
+      </section>
       <section id="dashboard">
         <header class="page-header">
           <div>
-            <h1 tabindex="-1" data-text="pageTitle"></h1>
+            <h1 id="dashboard-title" tabindex="-1" data-text="pageTitle"></h1>
             <p id="scope" class="muted scope" dir="auto"></p>
           </div>
           <div class="toolbar">
@@ -60,6 +84,7 @@
           <div id="visual-content" class="visual-content">
             <div id="ring-view">
               <div id="ring" class="ring" aria-hidden="true">
+                <svg id="ring-art" viewBox="0 0 240 240" aria-hidden="true"></svg>
                 <div class="ring-center"><strong id="ring-value"></strong><span id="ring-caption"></span></div>
               </div>
               <ul id="ring-key" class="ring-key"></ul>

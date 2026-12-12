@@ -161,17 +161,17 @@ function allowsTrash(volume, entry, winApps = new Map(), options = {}) {
 
 const ignoredDirectories = new Set(['$recycle.bin', 'system volume information', '.trashes', '.trash']);
 
-async function scanDisk({ volume, startPath = volume.scanRoot, winApps = new Map(), signal, progress = () => {}, system = platform }) {
+async function scanDisk({ volume, startPath = volume.scanRoot, winApps = new Map(), signal, progress = () => {}, system = platform, separateApps = true }) {
   signal?.throwIfAborted();
   const root = await fs.lstat(startPath, { bigint: true });
   if (!root.isDirectory() || root.isSymbolicLink()) throw new Error('INVALID_SCOPE');
   const fullVolume = startPath === volume.scanRoot;
-  const usage = await capacity(volume.scanRoot);
+  const usage = volume.mode ? null : await capacity(volume.scanRoot);
   const entries = [];
   const seenLinks = new Set();
   const allCategories = categoryIndex();
   const visibleCategories = categoryIndex();
-  const cacheRoots = ['win32', 'darwin'].includes(system)
+  const cacheRoots = !volume.mode && ['win32', 'darwin'].includes(system)
     ? browserCacheRoots(system, os.homedir()).map(([browser, location]) =>
       [browser, physicalPath(volume, location)]).filter(([, location]) =>
       relativeParts(startPath, location, system) || relativeParts(location, startPath, system))
@@ -229,7 +229,7 @@ async function scanDisk({ volume, startPath = volume.scanRoot, winApps = new Map
         skipped++;
         return;
       }
-      const app = task.record?.kind !== 'app' && applicationName(filePath, name);
+      const app = separateApps && task.record?.kind !== 'app' && applicationName(filePath, name);
       const record = app ? row(filePath, app, 'app', stats, hidden) : task.record || row(filePath, name, 'folder', stats, hidden);
       enqueue({ filePath, record, hidden, cache: task.cache || profileCache(filePath, name, stats) });
       return;
@@ -239,7 +239,7 @@ async function scanDisk({ volume, startPath = volume.scanRoot, winApps = new Map
       if (seenLinks.has(stats.ino)) return;
       seenLinks.add(stats.ino);
     }
-    const size = occupiedSize(stats);
+    const size = volume.mode === 'folder' ? Number(stats.size) : occupiedSize(stats);
     if (!size) return;
     measured += size;
     if (task.record?.kind === 'app') {
@@ -315,7 +315,7 @@ async function scanDisk({ volume, startPath = volume.scanRoot, winApps = new Map
   }
   report(true);
   return {
-    usage, fullVolume, measured, skipped, visited,
+    usage: volume.mode ? null : usage, fullVolume: !volume.mode && fullVolume, measured, skipped, visited,
     categories: { all: allCategories.list(), visible: visibleCategories.list() },
     caches: [...caches.values()].filter(cache => cache.bytes > 0),
     entries: entries.filter(entry => entry.bytes > 0).sort((a, b) => b.bytes - a.bytes || a.name.localeCompare(b.name))

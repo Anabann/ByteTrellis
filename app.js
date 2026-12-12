@@ -2,17 +2,18 @@
 
 const api = window.byteTrellis;
 const $ = id => document.getElementById(id);
-const palette = ['#a291ff', '#54d8be', '#60aaff', '#ff9f76', '#f477ab', '#f5d069', '#75cec9', '#a4c56c', '#f29086', '#92a1e7', '#c6a4e9', '#78bfd7'];
+const palette = ['#9270ff', '#11cdb9', '#448eff', '#ff9258', '#ee65b9', '#efc34f', '#33c7ee', '#93cb62', '#ff6f80', '#748aff', '#c47aff', '#70d4a0'];
 const storageKey = 'bytetrellis.preferences';
 const settingsSchema = [
   { key: 'language', options: [['en', 'English'], ['ru', 'Русский']], translated: false },
   { key: 'theme', options: [['system', 'system'], ['light', 'light'], ['dark', 'dark']] },
+  { key: 'scale', options: ['75', '85', '100', '110', '125', '150'].map(value => [value, value + '%']), translated: false },
   { key: 'limit', options: [['5', '5'], ['8', '8'], ['12', '12']], translated: false },
   { key: 'units', options: [['decimal', 'decimal'], ['binary', 'binary']] },
   { key: 'hidden' },
   { key: 'autoScan' }
 ];
-const defaults = { language: null, theme: 'system', limit: '8', units: 'decimal', hidden: false, autoScan: true, chart: 'ring' };
+const defaults = { language: null, theme: 'system', scale: '100', limit: '8', units: 'decimal', hidden: false, autoScan: true, chart: 'ring' };
 
 function getPreferences() {
   let stored;
@@ -31,7 +32,7 @@ const darkSystem = window.matchMedia('(prefers-color-scheme: dark)');
 const state = {
   platform: '', language: 'en', drives: [], volumeId: null, result: null, scanning: false, refreshing: false,
   request: 0, status: 'loading', statusKind: '', progress: { visited: 0, skipped: 0 }, query: '', visibleRows: 20, busy: false,
-  page: 'dashboard'
+  page: 'dashboard', localId: null, cloudId: null, mode: 'local', detail: null
 };
 
 function language() { return preferences.language || state.language; }
@@ -112,6 +113,7 @@ function renderPreferences(focusKey) {
       preferences[key] = options ? input.value : input.checked;
       savePreferences();
       setTheme();
+      if (key === 'scale') void api.zoom(Number(preferences.scale)).catch(() => {});
       if (key === 'language') {
         localize();
         renderPreferences(key);
@@ -126,28 +128,30 @@ function renderPreferences(focusKey) {
 }
 
 function showPage(page, moveFocus = true) {
+  if (state.busy && (page === 'cloud' || page === 'dashboard' || page === 'optimization')) return;
   state.page = page;
-  for (const id of ['dashboard', 'optimization', 'activity', 'settings']) {
-    $(id).hidden = id !== page;
+  for (const id of ['dashboard', 'optimization', 'activity', 'cloud', 'settings']) {
+    $(id).hidden = id !== page && !(id === 'dashboard' && page === 'cloud');
     if (id === page) $('show-' + id).setAttribute('aria-current', 'page');
     else $('show-' + id).removeAttribute('aria-current');
   }
+  if (page === 'cloud') setVolume('cloud', state.cloudId);
+  if (page === 'dashboard' || page === 'optimization') setVolume('local', state.localId);
+  $('dashboard-title').textContent = translate(page === 'cloud' ? 'cloudAnalysis' : 'pageTitle');
+  if (moveFocus) document.querySelector('main').scrollTop = 0;
   if (moveFocus) $(page).querySelector('h1').focus();
   renderInsights();
   if (page === 'activity' || page === 'optimization') void refreshUsage();
 }
 
 function selectedDrive() {
-  return state.drives.find(drive => drive.id === state.volumeId);
+  const drives = state.mode === 'cloud' ? cloudDrives : state.drives;
+  return drives.find(drive => drive.id === state.volumeId);
 }
 
 function renderDrives() {
   $('drive-list').replaceChildren(...state.drives.map(drive => {
     const button = control('', () => {
-      if (drive.id === state.volumeId) {
-        showPage('dashboard');
-        return;
-      }
       selectDrive(drive.id);
     }, 'drive-button');
     button.disabled = state.busy || state.refreshing;
@@ -191,13 +195,13 @@ function renderNotice() {
 
 function groupsFor(result, visible) {
   const top = visible.slice(0, Number(preferences.limit));
-  const groups = top.map((entry, i) => ({ ...entry, color: palette[i] }));
+  const groups = top.map((entry, i) => ({ ...entry, color: palette[i], measured: true }));
   const attributed = top.reduce((sum, entry) => sum + entry.bytes, 0);
   const other = Math.max(0, result.measured - attributed);
-  if (other) groups.push({ name: translate('other'), bytes: other, color: '#6e78ac' });
+  if (other) groups.push({ name: translate('other'), bytes: other, color: '#6e78ac', measured: true });
   if (result.fullVolume) {
     const unmeasured = Math.max(0, result.usage.used - result.measured);
-    if (unmeasured) groups.push({ name: translate('unmeasured'), bytes: unmeasured, color: '#9295ae' });
+    if (unmeasured) groups.push({ name: translate(result.mode ? 'cloudUnmeasured' : 'unmeasured'), bytes: unmeasured, color: '#9295ae' });
     if (result.usage.free) groups.push({ name: translate('free'), bytes: result.usage.free, color: '#505978' });
   }
   return groups;
@@ -221,16 +225,7 @@ function keyLabel(entry, tag = 'li', className = 'key-item') {
 
 function renderChart(result, entries) {
   const groups = groupsFor(result, entries);
-  const full = groups.reduce((sum, group) => sum + group.bytes, 0);
-  let start = 0;
-  const stops = groups.map((group, index) => {
-    const end = index === groups.length - 1 ? 100 : start + percent(group.bytes, full);
-    const stop = group.color + ' ' + start + '% ' + end + '%';
-    start = end;
-    return stop;
-  });
-  if (stops.length) $('ring').style.setProperty('--ring', 'conic-gradient(' + stops.join(',') + ')');
-  else $('ring').style.removeProperty('--ring');
+  drawRing(groups, result);
   $('ring-value').textContent = result.fullVolume
     ? formatNumber(percent(result.usage.used, result.usage.total), 1) + '%'
     : bytes(result.measured);
@@ -254,11 +249,12 @@ function renderChart(result, entries) {
   for (const button of $('view-switch').querySelectorAll('button')) {
     button.setAttribute('aria-pressed', String(button.dataset.chart === preferences.chart));
   }
-  const remainder = result.fullVolume
+  const remainder = result.fullVolume && !result.mode
     ? translate(result.measured > result.usage.used ? 'mismatchNote' : 'volumeNote')
     : '';
   const coverage = result.skipped ? formatNumber(result.skipped) + ' ' + translate('skipped') + '.' : '';
-  $('chart-note').textContent = [translate('scopeNote'), remainder, coverage].filter(Boolean).join(' ');
+  const rings = preferences.chart === 'ring' && result.fullVolume ? translate('ringLegend') : '';
+  $('chart-note').textContent = [rings, translate(result.mode ? 'cloudScanNote' : 'scopeNote'), remainder, coverage].filter(Boolean).join(' ');
   $('chart-note').hidden = false;
   return new Map(groups.filter(group => group.id).map(group => [group.id, group.color]));
 }
@@ -271,13 +267,13 @@ async function reveal(entry) {
   }
 }
 
-async function remove(entry) {
+async function remove(entry, command = api.remove) {
   if (state.busy) return;
   state.busy = true;
   render();
   let trashed = false;
   try {
-    const result = await api.remove({ id: entry.id, language: language() });
+    const result = await command({ id: entry.id, language: language() });
     trashed = result.trashed;
   } catch {
     note('removeFailed', 'error');
@@ -288,17 +284,20 @@ async function remove(entry) {
   if (trashed) void doScan('same', null, 'removed');
 }
 
-function renderItems(entries, swatches) {
+function renderItems(entries, swatches, focusId) {
   const all = entries.filter(entry => !state.query || [entry.name, entry.path].some(
     value => value.toLocaleLowerCase(language()).includes(state.query)));
   const shown = all.slice(0, state.visibleRows);
-  $('item-list').replaceChildren(...(shown.length ? shown.map(entry => {
+  let focusButton;
+  const rows = shown.flatMap(entry => {
     const row = element('div', 'item-row');
     const heading = element('div', 'item-heading');
     const meta = element('div', 'item-meta');
-    const name = entry.kind === 'folder'
-      ? control(entry.name, () => doScan('folder', entry.id), 'item-name')
-      : element('span', 'item-name', entry.name);
+    const expanded = state.detail?.id === entry.id;
+    const name = control(entry.name, () => void toggleDetails(entry), 'item-name');
+    name.setAttribute('aria-expanded', String(expanded));
+    if (expanded) name.setAttribute('aria-controls', 'item-details');
+    if (entry.id === focusId) focusButton = name;
     name.title = entry.name;
     name.dir = 'auto';
     name.disabled = state.busy;
@@ -306,12 +305,12 @@ function renderItems(entries, swatches) {
     path.title = entry.path;
     path.dir = 'auto';
     meta.append(name, path);
-    heading.append(dot(swatches.get(entry.id) || '#6e78ac'), meta);
+    heading.append(element('span', 'item-chevron', expanded ? '▾' : '▸'), dot(swatches.get(entry.id) || '#6e78ac'), meta);
     const actions = element('div', 'row-actions');
     const revealButton = control(translate('reveal'), () => reveal(entry));
     revealButton.setAttribute('aria-label', translate('reveal') + ' · ' + entry.name);
     revealButton.disabled = state.busy;
-    actions.append(revealButton);
+    if (entry.reveal !== false) actions.append(revealButton);
     if (entry.action) {
       const button = control(translate(entry.action), () => remove(entry));
       button.setAttribute('aria-label', translate(entry.action) + ' · ' + entry.name);
@@ -320,38 +319,48 @@ function renderItems(entries, swatches) {
       actions.append(button);
     }
     row.append(heading, element('span', 'byte-label', bytes(entry.bytes)), actions);
-    return row;
-  }) : [element('p', 'visual-content muted', translate('noResults'))]));
+    row.addEventListener('click', event => {
+      if (!state.busy && !event.target.closest('button')) void toggleDetails(entry);
+    });
+    return expanded ? [row, itemDetails(entry, state.detail)] : [row];
+  });
+  $('item-list').replaceChildren(...(rows.length ? rows : [element('p', 'visual-content muted', translate('noResults'))]));
+  focusButton?.focus({ preventScroll: true });
   $('item-count').textContent = all.length ? translate('count')(formatNumber(shown.length), formatNumber(all.length)) : '';
   $('show-more').hidden = shown.length >= all.length;
 }
 
-function render() {
+function render(focusId) {
   renderDrives();
   const drive = selectedDrive();
   const result = state.result;
   $('scope').textContent = result?.location || drive?.mount || '';
+  $('dashboard').hidden = state.page !== 'dashboard' && (state.page !== 'cloud' || !drive);
+  $('dashboard-title').textContent = translate(state.page === 'cloud' ? 'cloudAnalysis' : 'pageTitle');
   $('scan-button').textContent = translate(state.scanning ? 'cancel' : result ? 'rescan' : 'scan');
   $('scan-button').disabled = state.busy || !drive;
   $('go-up').hidden = !result?.depth;
   $('go-up').disabled = state.busy;
-  $('usage').hidden = !drive;
+  const usage = result?.usage || (drive?.total ? drive : null);
+  $('usage').hidden = !usage;
   $('overview').hidden = !result;
   $('items').hidden = !result;
-  if (drive) {
-    const usage = result?.usage || drive;
+  if (usage) {
     for (const [id, field] of [['capacity', 'total'], ['used', 'used'], ['free', 'free']]) $(id).textContent = bytes(usage[field]);
   }
   if (result) {
     const visible = result.entries.filter(entry => preferences.hidden || !entry.hidden);
-    renderItems(visible, renderChart(result, visible));
+    renderItems(visible, renderChart(result, visible), focusId);
   }
   renderCategories(result);
   renderNotice();
   renderInsights();
+  renderCloud();
 }
 
 function resetItems() {
+  state.detail = null;
+  void api.cancelDetails().catch(() => {});
   state.result = null;
   state.query = '';
   state.visibleRows = 20;
@@ -374,10 +383,10 @@ async function doScan(navigation, entryId, after) {
       return;
     }
     state.result = result;
-    Object.assign(selectedDrive(), result.usage);
+    if (result.usage && state.mode === 'local') Object.assign(selectedDrive(), result.usage);
     note(after || (result.registryAvailable ? null : 'windowsLimited'));
-  } catch {
-    if (request === state.request) note('failed', 'error');
+  } catch (error) {
+    if (request === state.request) note(state.mode === 'cloud' ? cloudErrorKey(error) : 'failed', 'error');
   } finally {
     if (request === state.request) {
       state.scanning = false;
@@ -388,8 +397,17 @@ async function doScan(navigation, entryId, after) {
 }
 
 function selectDrive(id, focus = true) {
-  state.volumeId = id;
+  state.localId = id;
   showPage('dashboard', focus);
+}
+
+function setVolume(mode, id) {
+  if (state.volumeId === id && state.mode === mode && (id || state.status !== 'loading')) {
+    render();
+    return;
+  }
+  state.mode = mode;
+  state.volumeId = id;
   if (preferences.autoScan && id) {
     void doScan('root');
     return;
@@ -415,7 +433,10 @@ async function refreshDrives(initial = false) {
       localize();
       renderPreferences();
     }
-    if (!selectedDrive()) selectDrive(state.drives[0]?.id || null, !initial);
+    if (!state.drives.some(drive => drive.id === state.localId)) {
+      state.localId = state.drives[0]?.id || null;
+      if (state.page === 'dashboard' || state.page === 'optimization') setVolume('local', state.localId);
+    }
   } catch {
     if (!selectedDrive()) note('unavailable', 'error');
   } finally {
@@ -427,6 +448,7 @@ async function refreshDrives(initial = false) {
 $('show-dashboard').addEventListener('click', () => showPage('dashboard'));
 $('show-optimization').addEventListener('click', () => showPage('optimization'));
 $('show-activity').addEventListener('click', () => showPage('activity'));
+$('show-cloud').addEventListener('click', () => showPage('cloud'));
 $('show-settings').addEventListener('click', () => showPage('settings'));
 $('refresh-drives').addEventListener('click', () => refreshDrives());
 $('scan-button').addEventListener('click', () => {
@@ -465,7 +487,9 @@ api?.onProgress(progress => {
 });
 
 setTheme();
+void api.zoom(Number(preferences.scale)).catch(() => {});
 bindInsights();
+bindCloud();
 localize();
 renderPreferences();
 void refreshDrives(true);
