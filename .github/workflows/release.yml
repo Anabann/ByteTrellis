@@ -1,0 +1,95 @@
+name: Build desktop release
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+
+jobs:
+  package:
+    name: Package ${{ matrix.os }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: Windows
+            runner: windows-2025
+            command: build:win
+            asset: 'dist/ByteTrellis-*-Windows-Setup.exe'
+          - os: macOS
+            runner: macos-15
+            command: build:mac
+            asset: 'dist/ByteTrellis-*-macOS-universal.dmg'
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run ${{ matrix.command }}
+      - name: Verify macOS package
+        if: runner.os == 'macOS'
+        run: |
+          app="dist/mac-universal/ByteTrellis.app"
+          codesign --verify --deep --strict "$app"
+          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/ByteTrellis"
+          hdiutil verify dist/ByteTrellis-*-macOS-universal.dmg
+      - uses: actions/upload-artifact@v6
+        with:
+          name: bytetrellis-${{ matrix.os }}
+          path: ${{ matrix.asset }}
+          if-no-files-found: error
+
+  publish:
+    name: Publish both installers
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: bytetrellis-*
+          path: installers
+          merge-multiple: true
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          tag="v$version"
+          windows="installers/ByteTrellis-$version-Windows-Setup.exe"
+          mac="installers/ByteTrellis-$version-macOS-universal.dmg"
+          test -s "$windows" && test -s "$mac" || exit 1
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists. Increase the app version to publish new installers."
+            exit 1
+          fi
+          {
+            echo "## ByteTrellis $version"
+            echo
+            echo "Windows 10/11 (x64 and ARM64) and macOS 13+ (Intel and Apple Silicon)."
+            echo "See the [installation guide](https://github.com/${GITHUB_REPOSITORY}#установка)."
+            echo
+            echo "### SHA-256"
+            echo '```text'
+            (cd installers && sha256sum ./*.exe ./*.dmg)
+            echo '```'
+          } > /tmp/bytetrellis-release-notes.md
+          gh release create "$tag" "$windows" "$mac" --target "$GITHUB_SHA" --title "ByteTrellis $version" --notes-file /tmp/bytetrellis-release-notes.md
