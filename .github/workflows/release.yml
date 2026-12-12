@@ -93,4 +93,6 @@ jobs:
             (cd installers && sha256sum ./*.exe ./*.dmg)
             echo '```'
           } > /tmp/bytetrellis-release-notes.md
-          gh release create "$tag" "$windows" "$mac" --target "$GITHUB_SHA" --title "ByteTrellis $version" --notes-file /tmp/bytetrellis-release-notes.md
+          release_flags=()
+          if [[ "$version" == *-* ]]; then release_flags+=(--prerelease); fi
+          gh release create "$tag" "$windows" "$mac" --target "$GITHUB_SHA" --title "ByteTrellis $version" --notes-file /tmp/bytetrellis-release-notes.md "${release_flags[@]}"

@@ -1,11 +1,12 @@
 'use strict';
 
-const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, powerMonitor, shell } = require('electron');
 const { randomUUID } = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const disk = require('./disk.cjs');
+const { createUsage, recommendationData } = require('./usage.cjs');
 
 const indexPath = path.join(__dirname, 'index.html');
 const indexUrl = pathToFileURL(indexPath).href;
@@ -15,6 +16,7 @@ let volumes = new Map();
 let current = null;
 let activeScan = null;
 let mutating = false;
+let usage;
 
 function makeWindow() {
   window = new BrowserWindow({
@@ -51,9 +53,24 @@ function handle(name, action) {
 }
 
 function actionFor(entry, context) {
+  if (entry.kind === 'cache' || entry.kind === 'file') return null;
   if (platform === 'win32' && entry.kind === 'app') return 'uninstall';
   if (platform === 'win32' && !context.registryAvailable) return null;
   return disk.allowsTrash(context.volume, entry, context.winApps) ? 'trash' : null;
+}
+
+function registerEntry(entry, context) {
+  const id = randomUUID();
+  context.entries.set(id, entry);
+  return {
+    id,
+    name: entry.name,
+    kind: entry.kind,
+    bytes: entry.bytes,
+    hidden: entry.hidden,
+    path: disk.displayPath(context.volume, entry.path),
+    action: actionFor(entry, context)
+  };
 }
 
 handle('volumes', async () => {
@@ -88,7 +105,7 @@ handle('scan', async args => {
   activeScan?.controller.abort();
   const job = { controller: new AbortController(), window };
   activeScan = job;
-  current = { volume, stack, entries: new Map(), winApps: new Map(), registryAvailable: false };
+  current = { volume, stack, request, entries: new Map(), winApps: new Map(), registryAvailable: false };
   const context = current;
   const startPath = stack.at(-1) || volume.scanRoot;
 
@@ -108,21 +125,25 @@ handle('scan', async args => {
       }
     });
     if (job !== activeScan || job.controller.signal.aborted) return { canceled: true };
-    const entries = result.entries.map(entry => {
-      const id = randomUUID();
-      context.entries.set(id, entry);
-      return {
-        id,
-        name: entry.name,
-        kind: entry.kind,
-        bytes: entry.bytes,
-        hidden: entry.hidden,
-        path: disk.displayPath(volume, entry.path),
-        action: actionFor(entry, context)
-      };
-    });
+    const entries = result.entries.map(entry => registerEntry(entry, context));
+    const indexedFiles = new Map(entries.map(entry => [context.entries.get(entry.id).path, entry]));
+    const categories = Object.fromEntries(Object.entries(result.categories).map(([view, groups]) => [
+      view, groups.map(category => ({
+        ...category, files: category.files.map(file => {
+          if (!indexedFiles.has(file.path)) indexedFiles.set(file.path, registerEntry(file, context));
+          return { ...indexedFiles.get(file.path), bytes: file.bytes };
+        })
+      }))
+    ]));
+    const { caches, ...scanned } = result;
+    context.caches = caches.map(cache => ({
+      ...registerEntry(cache, context), browser: cache.browser, count: cache.count
+    }));
+    const installLocations = [...context.winApps.keys()];
+    context.installs = entries.filter(entry => entry.kind === 'app' && entry.action
+      && !installLocations.some(location => disk.relativeParts(entry.path, location)?.length));
     return {
-      ...result, entries, registryAvailable: context.registryAvailable,
+      ...scanned, entries, categories, registryAvailable: context.registryAvailable,
       location: disk.displayPath(volume, startPath), depth: stack.length
     };
   } catch (error) {
@@ -131,6 +152,39 @@ handle('scan', async args => {
   } finally {
     if (activeScan === job) activeScan = null;
   }
+});
+
+function usageSnapshot() {
+  const summary = usage.summary();
+  return {
+    ...summary,
+    scanRequest: current?.request,
+    recommendations: recommendationData(summary.reports[30],
+      current?.caches || [], current?.installs || [], platform)
+  };
+}
+
+handle('usage', usageSnapshot);
+
+handle('tracking', enabled => {
+  if (typeof enabled !== 'boolean') throw new Error('INVALID_TRACKING_SETTING');
+  usage.setEnabled(enabled);
+  return usageSnapshot();
+});
+
+handle('clear-usage', async language => {
+  const ru = language === 'ru';
+  const { response } = await dialog.showMessageBox(window, {
+    type: 'warning',
+    title: 'ByteTrellis',
+    message: ru ? 'Удалить историю использования приложений?' : 'Clear application usage history?',
+    buttons: ru ? ['Отмена', 'Удалить историю'] : ['Cancel', 'Clear history'],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true
+  });
+  if (response === 1) usage.clear();
+  return usageSnapshot();
 });
 
 handle('cancel', () => {
@@ -198,22 +252,32 @@ handle('remove', async args => {
     }
     await shell.trashItem(fullPath);
     context.entries.delete(args.id);
+    if (context.installs) context.installs = context.installs.filter(item => item.id !== args.id);
     return { trashed: true };
   } finally {
     mutating = false;
   }
 });
 
-app.whenReady().then(() => {
+if (!app.requestSingleInstanceLock()) app.quit();
+else app.whenReady().then(() => {
   if (platform === 'win32') app.setAppUserModelId('io.github.anabann.bytetrellis');
+  usage = createUsage(app.getPath('userData'), powerMonitor);
   app.on('activate', () => {
     if (!window) void makeWindow();
+  });
+  app.on('second-instance', () => {
+    if (!window) return void makeWindow();
+    if (window.isMinimized()) window.restore();
+    window.focus();
   });
   return makeWindow();
 }).catch(error => {
   console.error(error);
   app.quit();
 });
+
+app.on('before-quit', () => usage?.stop());
 
 app.on('window-all-closed', () => {
   if (platform !== 'darwin') app.quit();

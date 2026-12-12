@@ -5,6 +5,7 @@ const path = require('node:path');
 const os = require('node:os');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
+const { browserCacheRoots, categoryIndex, isProfileCache } = require('./analytics.cjs');
 
 const run = promisify(execFile);
 const platform = process.platform;
@@ -168,6 +169,14 @@ async function scanDisk({ volume, startPath = volume.scanRoot, winApps = new Map
   const usage = await capacity(volume.scanRoot);
   const entries = [];
   const seenLinks = new Set();
+  const allCategories = categoryIndex();
+  const visibleCategories = categoryIndex();
+  const cacheRoots = ['win32', 'darwin'].includes(system)
+    ? browserCacheRoots(system, os.homedir()).map(([browser, location]) =>
+      [browser, physicalPath(volume, location)]).filter(([, location]) =>
+      relativeParts(startPath, location, system) || relativeParts(location, startPath, system))
+    : [];
+  const caches = new Map();
   let visited = 0;
   let skipped = 0;
   let measured = 0;
@@ -195,6 +204,19 @@ async function scanDisk({ volume, startPath = volume.scanRoot, winApps = new Map
     return record;
   }
 
+  function profileCache(filePath, name, stats) {
+    for (const [browser, location] of cacheRoots) {
+      if (!isProfileCache(browser, relativeParts(location, filePath, system))) continue;
+      const key = pathKey(filePath, system);
+      if (!caches.has(key)) caches.set(key, {
+        browser, path: filePath, name, kind: 'cache', bytes: 0, count: 0,
+        device: stats.dev, inode: stats.ino, born: stats.birthtimeNs
+      });
+      return caches.get(key);
+    }
+    return null;
+  }
+
   function account(filePath, name, stats, task, enqueue) {
     visited++;
     if (!stats || stats.isSymbolicLink() || stats.dev !== root.dev) {
@@ -209,7 +231,7 @@ async function scanDisk({ volume, startPath = volume.scanRoot, winApps = new Map
       }
       const app = task.record?.kind !== 'app' && applicationName(filePath, name);
       const record = app ? row(filePath, app, 'app', stats, hidden) : task.record || row(filePath, name, 'folder', stats, hidden);
-      enqueue({ filePath, record, hidden });
+      enqueue({ filePath, record, hidden, cache: task.cache || profileCache(filePath, name, stats) });
       return;
     }
     if (!stats.isFile()) return;
@@ -220,6 +242,16 @@ async function scanDisk({ volume, startPath = volume.scanRoot, winApps = new Map
     const size = occupiedSize(stats);
     if (!size) return;
     measured += size;
+    if (task.record?.kind === 'app') {
+      if (!hidden) task.record.visibleBytes = (task.record.visibleBytes || 0) + size;
+    } else {
+      allCategories.file(filePath, name, size, stats);
+      if (!hidden) visibleCategories.file(filePath, name, size, stats);
+    }
+    if (task.cache) {
+      task.cache.bytes += size;
+      task.cache.count++;
+    }
     const record = task.record || row(filePath, name, 'file', stats, hidden);
     record.bytes += size;
   }
@@ -257,7 +289,7 @@ async function scanDisk({ volume, startPath = volume.scanRoot, winApps = new Map
     }
   }
 
-  const pending = [{ filePath: startPath, record: null, hidden: false }];
+  const pending = [{ filePath: startPath, record: null, hidden: false, cache: profileCache(startPath, path.basename(startPath), root) }];
   const active = new Set();
   const enqueue = task => pending.push(task);
   try {
@@ -276,9 +308,16 @@ async function scanDisk({ volume, startPath = volume.scanRoot, winApps = new Map
   }
 
   signal?.throwIfAborted();
+  for (const entry of entries) {
+    if (entry.kind !== 'app') continue;
+    allCategories.app(entry, entry.bytes);
+    visibleCategories.app(entry, entry.visibleBytes || 0);
+  }
   report(true);
   return {
     usage, fullVolume, measured, skipped, visited,
+    categories: { all: allCategories.list(), visible: visibleCategories.list() },
+    caches: [...caches.values()].filter(cache => cache.bytes > 0),
     entries: entries.filter(entry => entry.bytes > 0).sort((a, b) => b.bytes - a.bytes || a.name.localeCompare(b.name))
   };
 }

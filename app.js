@@ -30,7 +30,8 @@ const preferences = getPreferences();
 const darkSystem = window.matchMedia('(prefers-color-scheme: dark)');
 const state = {
   platform: '', language: 'en', drives: [], volumeId: null, result: null, scanning: false, refreshing: false,
-  request: 0, status: 'loading', statusKind: '', progress: { visited: 0, skipped: 0 }, query: '', visibleRows: 20, busy: false
+  request: 0, status: 'loading', statusKind: '', progress: { visited: 0, skipped: 0 }, query: '', visibleRows: 20, busy: false,
+  page: 'dashboard'
 };
 
 function language() { return preferences.language || state.language; }
@@ -125,12 +126,15 @@ function renderPreferences(focusKey) {
 }
 
 function showPage(page, moveFocus = true) {
-  for (const id of ['dashboard', 'settings']) {
+  state.page = page;
+  for (const id of ['dashboard', 'optimization', 'activity', 'settings']) {
     $(id).hidden = id !== page;
     if (id === page) $('show-' + id).setAttribute('aria-current', 'page');
     else $('show-' + id).removeAttribute('aria-current');
   }
   if (moveFocus) $(page).querySelector('h1').focus();
+  renderInsights();
+  if (page === 'activity' || page === 'optimization') void refreshUsage();
 }
 
 function selectedDrive() {
@@ -180,6 +184,9 @@ function renderNotice() {
     if (state.progress.skipped) message += ' · ' + formatNumber(state.progress.skipped) + ' ' + translate('skipped');
   }
   notice.textContent = message;
+  $('optimization-status').textContent = message;
+  $('optimization-status').dataset.kind = state.statusKind;
+  $('optimization-status').hidden = !message;
 }
 
 function groupsFor(result, visible) {
@@ -339,7 +346,9 @@ function render() {
     const visible = result.entries.filter(entry => preferences.hidden || !entry.hidden);
     renderItems(visible, renderChart(result, visible));
   }
+  renderCategories(result);
   renderNotice();
+  renderInsights();
 }
 
 function resetItems() {
@@ -373,6 +382,7 @@ async function doScan(navigation, entryId, after) {
     if (request === state.request) {
       state.scanning = false;
       render();
+      if (state.page === 'optimization') void refreshUsage();
     }
   }
 }
@@ -415,6 +425,8 @@ async function refreshDrives(initial = false) {
 }
 
 $('show-dashboard').addEventListener('click', () => showPage('dashboard'));
+$('show-optimization').addEventListener('click', () => showPage('optimization'));
+$('show-activity').addEventListener('click', () => showPage('activity'));
 $('show-settings').addEventListener('click', () => showPage('settings'));
 $('refresh-drives').addEventListener('click', () => refreshDrives());
 $('scan-button').addEventListener('click', () => {
@@ -453,6 +465,7 @@ api?.onProgress(progress => {
 });
 
 setTheme();
+bindInsights();
 localize();
 renderPreferences();
 void refreshDrives(true);

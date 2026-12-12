@@ -7,6 +7,7 @@
   <title>ByteTrellis</title>
   <link rel="stylesheet" href="styles.css">
   <script defer src="strings.js"></script>
+  <script defer src="insights.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -15,6 +16,8 @@
       <div class="brand"><img src="icon.png" alt="" width="38" height="38"><span>ByteTrellis</span></div>
       <nav id="navigation">
         <button class="nav-button" id="show-dashboard" type="button" aria-current="page"><span class="nav-icon chart-icon" aria-hidden="true"></span><span data-text="dashboard"></span></button>
+        <button class="nav-button" id="show-optimization" type="button"><span class="nav-icon" aria-hidden="true">◇</span><span data-text="optimization"></span></button>
+        <button class="nav-button" id="show-activity" type="button"><span class="nav-icon" aria-hidden="true">◷</span><span data-text="activity"></span></button>
         <button class="nav-button" id="show-settings" type="button"><span class="nav-icon settings-icon" aria-hidden="true">⚙</span><span data-text="settings"></span></button>
       </nav>
       <section class="drives" aria-labelledby="drives-heading">
@@ -66,6 +69,19 @@
           <p id="chart-note" class="panel-note" hidden></p>
         </section>
 
+        <section id="categories" class="panel" aria-labelledby="categories-heading" hidden>
+          <header class="panel-header"><h2 id="categories-heading" data-text="categories"></h2></header>
+          <div class="visual-content category-grid">
+            <div id="category-list" role="group" data-label="categories"></div>
+            <div>
+              <h3 id="category-title"></h3>
+              <p id="category-summary" class="muted analytics-copy"></p>
+              <ol id="category-files" class="analytics-list"></ol>
+            </div>
+          </div>
+          <p id="category-note" class="panel-note"></p>
+        </section>
+
         <section id="items" class="panel" aria-labelledby="items-heading" hidden>
           <header class="panel-header">
             <h2 id="items-heading" data-text="largest"></h2>
@@ -77,6 +93,37 @@
             <button class="text-button" type="button" id="show-more" data-text="showMore" hidden></button>
           </div>
         </section>
+      </section>
+
+      <section id="optimization" hidden>
+        <header class="page-header">
+          <div><h1 tabindex="-1" data-text="optimization"></h1><p id="optimization-scope" class="muted"></p></div>
+          <button type="button" class="primary-button" id="optimization-scan" data-text="scan"></button>
+        </header>
+        <div id="optimization-status" class="notice" role="status" hidden></div>
+        <div id="recommendations"></div>
+      </section>
+
+      <section id="activity" hidden>
+        <header class="page-header">
+          <div><h1 tabindex="-1" data-text="activity"></h1><p class="muted" data-text="activityLead"></p></div>
+          <button id="tracking-toggle" type="button" class="primary-button" disabled data-text="trackingEnable"></button>
+        </header>
+        <div class="panel">
+          <div class="panel-header">
+            <h2 data-text="activityStats"></h2>
+            <div class="view-switch" role="group" data-label="activityPeriod" id="activity-period">
+              <button type="button" data-days="1" data-text="today" aria-pressed="false"></button>
+              <button type="button" data-days="7" data-text="week" aria-pressed="true"></button>
+              <button type="button" data-days="30" data-text="month" aria-pressed="false"></button>
+            </div>
+          </div>
+          <div id="activity-content" class="visual-content"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><h2 data-text="activityPrivacy"></h2><button id="clear-usage" type="button" class="text-button" disabled data-text="clearUsage"></button></div>
+          <p class="visual-content muted analytics-copy" data-text="activityStorage"></p>
+        </div>
       </section>
 
       <section id="settings" hidden>

@@ -1,6 +1,6 @@
 {
   "name": "bytetrellis",
-  "version": "1.0.0",
+  "version": "1.1.0-beta.1",
   "productName": "ByteTrellis",
   "description": "A local disk usage visualizer for Windows and macOS",
   "author": "Anabann",
@@ -8,7 +8,7 @@
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
-    "test": "node --test disk.test.cjs",
+    "test": "node --test disk.test.cjs analytics.test.cjs",
     "build:win": "electron-builder --win nsis --x64 --arm64 --publish never",
     "build:mac": "electron-builder --mac dmg --universal --publish never"
   },
@@ -20,7 +20,20 @@
     "appId": "io.github.anabann.bytetrellis",
     "asar": true,
     "npmRebuild": false,
-    "files": ["main.cjs", "disk.cjs", "preload.cjs", "index.html", "styles.css", "strings.js", "app.js", "icon.png"],
+    "files": [
+      "main.cjs",
+      "disk.cjs",
+      "analytics.cjs",
+      "foreground.cjs",
+      "usage.cjs",
+      "preload.cjs",
+      "index.html",
+      "styles.css",
+      "strings.js",
+      "app.js",
+      "insights.js",
+      "icon.png"
+    ],
     "directories": {
       "output": "dist"
     },
