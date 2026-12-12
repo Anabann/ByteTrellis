@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>ByteTrellis</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="strings.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand"><img src="icon.png" alt="" width="38" height="38"><span>ByteTrellis</span></div>
+      <nav id="navigation">
+        <button class="nav-button" id="show-dashboard" type="button" aria-current="page"><span class="nav-icon chart-icon" aria-hidden="true"></span><span data-text="dashboard"></span></button>
+        <button class="nav-button" id="show-settings" type="button"><span class="nav-icon settings-icon" aria-hidden="true">⚙</span><span data-text="settings"></span></button>
+      </nav>
+      <section class="drives" aria-labelledby="drives-heading">
+        <div class="drives-heading"><h2 id="drives-heading" data-text="drives"></h2><button type="button" id="refresh-drives" class="icon-button" data-label="refreshDrives">↻</button></div>
+        <div id="drive-list"></div>
+      </section>
+      <div id="sidebar-actions" hidden>
+        <button class="text-button" type="button" id="installed-apps" data-text="installedApps"></button>
+      </div>
+    </aside>
+
+    <main>
+      <section id="dashboard">
+        <header class="page-header">
+          <div>
+            <h1 tabindex="-1" data-text="pageTitle"></h1>
+            <p id="scope" class="muted scope" dir="auto"></p>
+          </div>
+          <div class="toolbar">
+            <button type="button" class="quiet-button" id="go-up" data-text="up" hidden></button>
+            <button type="button" class="primary-button" id="scan-button" data-text="scan"></button>
+          </div>
+        </header>
+        <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+        <div id="usage" class="summary-cards" hidden>
+          <div class="summary-card"><span data-text="capacity"></span><strong id="capacity"></strong></div>
+          <div class="summary-card used-card"><span data-text="used"></span><strong id="used"></strong></div>
+          <div class="summary-card free-card"><span data-text="free"></span><strong id="free"></strong></div>
+        </div>
+
+        <section class="panel overview" aria-labelledby="chart-heading" id="overview" hidden>
+          <header class="panel-header">
+            <h2 id="chart-heading" data-text="breakdown"></h2>
+            <div class="view-switch" id="view-switch" role="group">
+              <button type="button" data-chart="ring" data-text="ring" aria-pressed="true"></button>
+              <button type="button" data-chart="bars" data-text="bars" aria-pressed="false"></button>
+            </div>
+          </header>
+          <div id="visual-content" class="visual-content">
+            <div id="ring-view">
+              <div id="ring" class="ring" aria-hidden="true">
+                <div class="ring-center"><strong id="ring-value"></strong><span id="ring-caption"></span></div>
+              </div>
+              <ul id="ring-key" class="ring-key"></ul>
+            </div>
+            <div id="bars-view" class="bars-view" hidden></div>
+          </div>
+          <p id="chart-note" class="panel-note" hidden></p>
+        </section>
+
+        <section id="items" class="panel" aria-labelledby="items-heading" hidden>
+          <header class="panel-header">
+            <h2 id="items-heading" data-text="largest"></h2>
+            <input type="search" id="item-search" autocomplete="off" data-placeholder="search" data-label="search">
+          </header>
+          <div id="item-list"></div>
+          <div class="table-footer">
+            <p id="item-count" class="muted" role="status"></p>
+            <button class="text-button" type="button" id="show-more" data-text="showMore" hidden></button>
+          </div>
+        </section>
+      </section>
+
+      <section id="settings" hidden>
+        <header class="page-header"><div><h1 tabindex="-1" data-text="settings"></h1><p class="muted" data-text="settingsLead"></p></div></header>
+        <div class="panel settings-panel" id="preferences"></div>
+      </section>
+    </main>
+  </div>
+  <noscript>ByteTrellis requires JavaScript.</noscript>
+</body>
+</html>

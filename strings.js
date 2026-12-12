@@ -1,0 +1,53 @@
+'use strict';
+
+const translations = {
+  en: {
+    dashboard: 'Overview', settings: 'Settings', drives: 'Drives', refreshDrives: 'Refresh drive list', installedApps: 'Installed apps…',
+    pageTitle: 'Disk usage', scan: 'Scan drive', rescan: 'Scan again', cancel: 'Cancel scan', up: 'Up one folder',
+    capacity: 'Capacity', used: 'Used', free: 'Free', breakdown: 'Storage breakdown', ring: 'Ring', bars: 'Bars', chartViews: 'Chart type',
+    largest: 'Largest items', search: 'Filter by name or path', showMore: 'Show more', noResults: 'No matching items.',
+    settingsLead: 'Changes are saved on this computer.', language: 'Language', languageHelp: 'Change labels and confirmation dialogs.',
+    theme: 'Theme', themeHelp: 'Follow your computer or pick an appearance.', system: 'System', dark: 'Dark', light: 'Light',
+    limit: 'Chart entries', limitHelp: 'Show the largest individual items and combine the rest.',
+    units: 'Storage units', unitsHelp: 'Choose decimal (GB) or binary (GiB) units.', decimal: 'Decimal (GB)', binary: 'Binary (GiB)',
+    hidden: 'Show dot-prefixed items', hiddenHelp: 'Include items with names that begin with a dot in lists and charts.',
+    autoScan: 'Scan when a drive is selected', autoScanHelp: 'Start automatically on launch and when switching drives.',
+    other: 'Other measured items', unmeasured: 'System and unmeasured', noData: 'No measured files',
+    measured: 'measured', usedCaption: 'of drive used', unavailable: 'No drives available. Connect a drive and refresh the list.',
+    loading: 'Detecting drives…', ready: 'Choose Scan drive to calculate the breakdown.', scanning: 'Scanning',
+    scanned: 'items checked', skipped: 'skipped', canceled: 'Scan canceled.', failed: 'Could not scan this location. Check access and try again.',
+    removeFailed: 'The item could not be moved or opened. It may have changed, be locked, or require permission. Scan again and retry.',
+    revealFailed: 'Could not locate this item. Scan again.', removed: 'Moved to the Trash. Empty it when you are ready to reclaim space.',
+    windowsLimited: 'Windows app records were unavailable. Folder removal is paused until the next successful scan.',
+    scopeNote: 'Sizes show readable files. App sizes are listed separately from the surrounding folders.',
+    volumeNote: 'System data, skipped locations and filesystem overhead can account for the difference.',
+    mismatchNote: 'The measured amount is larger than the reported used space. The chart uses the measured total.',
+    trash: 'Trash', uninstall: 'Uninstall', reveal: 'Show', folder: 'Folder', app: 'App', file: 'File',
+    count: (shown, all) => `Showing ${shown} of ${all}`
+  },
+  ru: {
+    dashboard: 'Обзор', settings: 'Настройки', drives: 'Диски', refreshDrives: 'Обновить список дисков', installedApps: 'Установленные приложения…',
+    pageTitle: 'Заполненность диска', scan: 'Сканировать диск', rescan: 'Сканировать снова', cancel: 'Остановить', up: 'На папку выше',
+    capacity: 'Ёмкость', used: 'Занято', free: 'Свободно', breakdown: 'Распределение места', ring: 'Кольцо', bars: 'Полосы', chartViews: 'Вид диаграммы',
+    largest: 'Крупнейшие элементы', search: 'Фильтр по имени или пути', showMore: 'Показать ещё', noResults: 'Подходящих элементов нет.',
+    settingsLead: 'Изменения сохраняются на этом компьютере.', language: 'Язык', languageHelp: 'Меняет подписи и окна подтверждения.',
+    theme: 'Тема', themeHelp: 'Использовать тему системы или выбрать вручную.', system: 'Системная', dark: 'Тёмная', light: 'Светлая',
+    limit: 'Элементы на диаграмме', limitHelp: 'Показывать крупнейшие элементы отдельно, остальные объединять.',
+    units: 'Единицы объёма', unitsHelp: 'Показывать десятичные (ГБ) или двоичные (ГиБ) единицы.', decimal: 'Десятичные (ГБ)', binary: 'Двоичные (ГиБ)',
+    hidden: 'Показывать имена с точкой', hiddenHelp: 'Включать в списки и диаграммы элементы, чьё имя начинается с точки.',
+    autoScan: 'Сканировать при выборе диска', autoScanHelp: 'Запускать анализ при открытии приложения и переключении диска.',
+    other: 'Другие измеренные элементы', unmeasured: 'Системное и неизмеренное', noData: 'Измеренных файлов нет',
+    measured: 'просканировано', usedCaption: 'диска занято', unavailable: 'Диски не найдены. Подключите диск и обновите список.',
+    loading: 'Поиск дисков…', ready: 'Нажмите «Сканировать диск», чтобы увидеть распределение места.', scanning: 'Сканирование',
+    scanned: 'элементов проверено', skipped: 'пропущено', canceled: 'Сканирование остановлено.',
+    failed: 'Не удалось просканировать эту папку или диск. Проверьте доступ и повторите попытку.',
+    removeFailed: 'Не удалось переместить или открыть элемент. Он мог измениться, быть заблокирован или требовать разрешения. Просканируйте диск снова.',
+    revealFailed: 'Не удалось найти элемент. Запустите сканирование снова.', removed: 'Перемещено в корзину. Очистите её, когда захотите освободить место.',
+    windowsLimited: 'Список программ Windows недоступен. Удаление папок приостановлено до успешного сканирования.',
+    scopeNote: 'Размеры рассчитаны по доступным файлам. Размер приложений показан отдельно от родительских папок.',
+    volumeNote: 'Разница может приходиться на системные данные, пропущенные папки и служебные данные файловой системы.',
+    mismatchNote: 'Измеренный объём превышает занятое место по данным системы. Диаграмма построена по измеренному объёму.',
+    trash: 'В корзину', uninstall: 'Удалить', reveal: 'Показать', folder: 'Папка', app: 'Приложение', file: 'Файл',
+    count: (shown, all) => `Показано ${shown} из ${all}`
+  }
+};
