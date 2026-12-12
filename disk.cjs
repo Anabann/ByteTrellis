@@ -126,8 +126,8 @@ async function windowsApplications() {
   return { byPath, available: Boolean(apps) };
 }
 
-function occupiedSize(stats, system) {
-  return system === 'darwin' && Number.isFinite(stats.blocks) ? stats.blocks * 512 : stats.size;
+function occupiedSize(stats) {
+  return platform === 'darwin' && stats.blocks !== undefined ? Number(stats.blocks) * 512 : Number(stats.size);
 }
 
 function allowsTrash(volume, entry, winApps = new Map(), options = {}) {
@@ -217,7 +217,7 @@ async function scanDisk({ volume, startPath = volume.scanRoot, winApps = new Map
       if (seenLinks.has(stats.ino)) return;
       seenLinks.add(stats.ino);
     }
-    const size = occupiedSize({ blocks: stats.blocks === undefined ? undefined : Number(stats.blocks), size: Number(stats.size) }, system);
+    const size = occupiedSize(stats);
     if (!size) return;
     measured += size;
     const record = task.record || row(filePath, name, 'file', stats, hidden);
